@@ -3,23 +3,5 @@
 
 [functions]
   directory = "netlify/functions"
-```
 
-### 2. Guía de Despliegue en Netlify
-
-Socio, aquí está el plan de batalla. Es un proceso sencillo que haremos una sola vez.
-
-#### A. Estructura de Carpetas
-
-Tu proyecto debe tener esta estructura exacta para que Netlify lo entienda. Súbelo así a un repositorio de GitHub.
-
-
-
-```
-TU_PROYECTO/
-├── index.html                   <-- Tu frontend principal
-├── netlify/
-│   └── functions/
-│       └── obtenerDatosSheet.js   <-- Nuestra nueva función proxy
-└── netlify.toml                 <-- El archivo de configuración
 

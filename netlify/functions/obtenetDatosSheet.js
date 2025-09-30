@@ -1,9 +1,11 @@
 // This function acts as a secure proxy between the frontend and the Google Apps Script.
 // It hides the original script URL and prevents potential CORS issues.
 
+// MODIFICACIÓN: Importamos la herramienta 'node-fetch' para poder hacer llamadas a APIs.
+const fetch = require('node-fetch');
+
 exports.handler = async (event, context) => {
   // Get the Google Apps Script URL from an environment variable for security.
-  // This must be set in your Netlify deployment settings.
   const GOOGLE_APPS_SCRIPT_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
 
   if (!GOOGLE_APPS_SCRIPT_URL) {
@@ -16,7 +18,6 @@ exports.handler = async (event, context) => {
   try {
     const response = await fetch(GOOGLE_APPS_SCRIPT_URL);
     if (!response.ok) {
-      // If Google's response is not a 2xx, forward the error.
       return {
         statusCode: response.status,
         body: JSON.stringify({ error: `Error fetching data from Google: ${response.statusText}` }),
@@ -41,4 +42,5 @@ exports.handler = async (event, context) => {
     };
   }
 };
+
 
