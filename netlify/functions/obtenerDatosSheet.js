@@ -1,7 +1,6 @@
 // This function acts as a secure proxy between the frontend and the Google Apps Script.
 // It hides the original script URL and prevents potential CORS issues.
 
-// MODIFICACIÓN: Importamos la herramienta 'node-fetch' para poder hacer llamadas a APIs.
 const fetch = require('node-fetch');
 
 exports.handler = async (event, context) => {
@@ -25,7 +24,6 @@ exports.handler = async (event, context) => {
     }
     const data = await response.json();
 
-    // Return a successful response to the frontend.
     return {
       statusCode: 200,
       headers: {
