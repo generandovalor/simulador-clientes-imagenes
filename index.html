@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>El Pulso del Streaming - Arma tu Combo</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome (Íconos) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Configuración de Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'brand-dark': '#0f0f1e',
+                        'brand-glass': 'rgba(30, 30, 50, 0.7)',
+                        'brand-primary': '#00aaff',
+                        'brand-secondary': '#ff00c1',
+                        'brand-reseller': '#00ff9d',
+                        'brand-profit': '#2ecc71',
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Estilos Adicionales -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #0f0f1e;
+            background-image:
+                radial-gradient(circle at 15% 20%, rgba(0, 170, 255, 0.2), transparent 40%),
+                radial-gradient(circle at 85% 80%, rgba(255, 0, 193, 0.2), transparent 40%);
+            background-attachment: fixed;
+            overflow-x: hidden;
+        }
+        .summary-arrow::after {
+            content: '\f078'; font-family: "Font Awesome 6 Free"; font-weight: 900;
+            float: right; transition: transform 0.2s;
+        }
+        .category-card-header.open .summary-arrow::after { transform: rotate(180deg); }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e1e32; }
+        ::-webkit-scrollbar-thumb { background: #00aaff; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #ff00c1; }
+        
+        @keyframes pulse-glow {
+            0% { box-shadow: 0 0 15px rgba(255, 0, 193, 0.5); }
+            50% { box-shadow: 0 0 30px rgba(255, 0, 193, 1); }
+            100% { box-shadow: 0 0 15px rgba(255, 0, 193, 0.5); }
+        }
+        .prize-card.selected, .promo-card:has(input:checked) {
+            border-color: #ff00c1;
+            transform: scale(1.03);
+            background-color: rgba(255, 0, 193, 0.1);
+            animation: pulse-glow 1.5s infinite;
+        }
+
+        @keyframes cart-shake {
+            0%, 100% { transform: translateX(0) scale(1.1); }
+            25% { transform: translateX(-3px) scale(1.1); }
+            75% { transform: translateX(3px) scale(1.1); }
+        }
+        #cart-button.shake {
+            animation: cart-shake 0.3s ease-in-out;
+        }
+
+        #loader { transition: opacity 0.5s; }
+        .loader-spinner {
+            border-top-color: #00aaff;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .service-unavailable { opacity: 0.4; cursor: not-allowed; }
+        .category-products {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-in-out;
+        }
+         .category-card.is-searching .category-products {
+             max-height: 2000px;
+        }
+
+        .progress-bar-container {
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .progress-bar-fill {
+            background: linear-gradient(90deg, #00aaff, #ff00c1);
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-brand-dark text-gray-200">
+
+    <!-- Pantalla de Carga -->
+    <div id="loader" class="fixed inset-0 bg-brand-dark z-50 flex flex-col items-center justify-center p-4">
+        <div class="loader-spinner w-16 h-16 border-4 border-gray-600 rounded-full"></div>
+        <p id="loader-text" class="mt-4 text-lg text-white text-center transition-opacity duration-300">Cargando catálogo...</p>
+    </div>
+
+    <!-- MODAL de Promociones -->
+    <div id="promotion-modal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 hidden">
+        <div class="bg-brand-dark border border-brand-secondary rounded-lg p-6 w-11/12 md:w-2/3 lg:w-1/2 relative max-h-[90vh] flex flex-col">
+            <h3 class="text-2xl font-bold text-brand-secondary mb-4 text-center">🎉 ¡Oferta Especial! 🎉</h3>
+            <p class="text-center text-gray-300 mb-4">Por llevar <strong id="promo-trigger-product" class="text-white"></strong>, puedes añadir esto a un precio increíble:</p>
+            <div id="promotion-options" class="space-y-3 overflow-y-auto pr-2 flex-grow"></div>
+            <div class="mt-6 text-center">
+                <button id="confirm-promo-btn" class="bg-brand-secondary hover:bg-pink-700 text-white font-bold py-2 px-6 rounded-lg transition-colors">Añadir y Continuar</button>
+                <button id="close-promo-btn" class="mt-2 text-gray-400 hover:text-white">No, gracias</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- MODAL de Modo de Uso -->
+    <div id="usage-guide-modal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 hidden">
+        <div class="bg-brand-dark border border-brand-primary rounded-lg p-6 w-11/12 md:w-2/3 lg:w-1/2 relative max-h-[90vh] flex flex-col">
+            <button id="close-guide-btn" class="absolute top-3 right-4 text-2xl text-white">&times;</button>
+            <h3 class="text-2xl font-bold text-brand-primary mb-4 text-center">📘 ¿Cómo Armar tu Combo?</h3>
+            <div class="space-y-4 text-gray-300 overflow-y-auto pr-2">
+                <p>¡Es muy fácil! Sigue estos pasos para crear tu experiencia de streaming perfecta:</p>
+                <div class="bg-white/5 p-3 rounded-lg"><h4 class="font-bold text-white">1. Elige tus Apps Favoritas</h4><p class="text-sm">Usa los botones `+` y `-` para añadir los servicios de streaming que más te gustan a tu carrito.</p></div>
+                <div class="bg-white/5 p-3 rounded-lg"><h4 class="font-bold text-white">2. ¡Desbloquea Beneficios al Llevar 2 o Más!</h4><p class="text-sm">Cuando agregas dos o más apps, te conviertes en un cliente especial y puedes elegir entre dos beneficios increíbles:</p><ul class="list-disc list-inside text-sm space-y-1 mt-2"><li><b class="text-brand-primary">Opción Ahorro:</b> Recibes un descuento automático sobre el precio total. ¡Pagas menos!</li><li><b class="text-brand-secondary">Opción Regalo:</b> Pagas el precio normal y te llevas un servicio adicional ¡totalmente GRATIS!</li></ul></div>
+                <div class="bg-white/5 p-3 rounded-lg"><h4 class="font-bold text-white">3. Revisa tu Combo y Pídelo</h4><p class="text-sm">En el resumen final, verás el total a pagar según el beneficio que elegiste. Cuando estés listo, solo presiona "¡Lo Quiero!" para enviar tu pedido por WhatsApp.</p></div>
+            </div>
+        </div>
+    </div>
+
+
+    <main class="container mx-auto p-4 md:p-8">
+        <header class="relative text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-white">El Pulso del Streaming</h1>
+            <p class="text-brand-primary text-lg">Crea tu Combo de Entretenimiento Ideal</p>
+        </header>
+
+        <section class="my-8 md:my-12">
+            <div class="relative h-0 pb-[56.25%] bg-black rounded-lg overflow-hidden shadow-lg border border-brand-primary/50 mx-auto max-w-4xl">
+                <iframe class="absolute top-0 left-0 w-full h-full" src="https://www.youtube.com/embed/gaM6BAQYmoI?autoplay=1&mute=1&loop=1&playlist=gaM6BAQYmoI" title="El Pulso Del Streaming " frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+            </div>
+        </section>
+
+        <div class="flex flex-wrap justify-center gap-4 mb-8">
+            <button id="clear-selection-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors"><i class="fa-solid fa-trash mr-2"></i>Limpiar</button>
+            <button id="update-content-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition-colors"><i class="fa-solid fa-sync mr-2"></i>Actualizar</button>
+            <button id="show-guide-btn" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2 px-4 rounded-lg transition-colors"><i class="fa-solid fa-book-open mr-2"></i>Cómo Funciona</button>
+        </div>
+
+        <div class="mb-12 max-w-2xl mx-auto">
+            <div class="relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                    <i class="fas fa-search text-gray-400"></i>
+                </span>
+                <input type="search" id="search-input" placeholder="Buscar tu app favorita..." class="w-full py-3 pl-10 pr-4 bg-brand-glass border border-white/10 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-primary">
+            </div>
+        </div>
+
+        <section id="featured-products-container" class="hidden mb-12">
+            <h2 class="text-3xl font-bold text-center mb-8 text-brand-primary">Productos Destacados</h2>
+            <div id="featured-products" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </section>
+
+        <div id="category-cards" class="space-y-4"></div>
+        <section id="summary" class="mt-12 bg-brand-glass backdrop-blur-md border border-white/10 rounded-2xl p-6 md:p-8 hidden"></section>
+    </main>
+
+    <a href="#summary" id="cart-button" class="fixed bottom-6 right-6 bg-brand-primary text-white w-16 h-16 rounded-full flex items-center justify-center text-2xl shadow-lg hover:bg-brand-secondary transition-all duration-300 scale-0">
+        <i class="fas fa-shopping-cart"></i>
+        <span id="cart-count" class="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full h-6 w-6 flex items-center justify-center">0</span>
+    </a>
+
+    <div id="sticky-cart-summary" class="fixed bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:right-6 md:translate-x-0 bg-brand-glass backdrop-blur-lg border border-white/20 rounded-full py-2 px-5 text-white shadow-lg z-30 transition-all duration-300 scale-0 opacity-0 flex items-center gap-3">
+        <span id="sticky-cart-text"></span>
+        <span class="h-4 w-px bg-white/20"></span>
+        <span id="sticky-cart-total" class="font-bold"></span>
+    </div>
+
+
+    <footer class="text-center py-8 px-4">
+        <p class="text-sm text-gray-500">
+            &copy; 2025 El Pulso del Streaming
+        </p>
+    </footer>
+
+    <script>
+        // --- CONFIGURACIÓN ---
+        // MODIFICACIÓN: La URL ahora apunta a nuestra Netlify Function
+        const API_ENDPOINT = '/.netlify/functions/obtenerDatosSheet';
+
+        // --- ESTADO DE LA APLICACIÓN ---
+        let services = [], promotions = [], prizes = [], discountRules = [];
+        let cart = {}, selectedPromos = {}, selectedPrizeId = null;
+        let selectedOption = 'classic';
+        let sortedRules = [];
+
+        // --- ELEMENTOS DEL DOM ---
+        const DOM = {
+            searchInput: document.getElementById('search-input'),
+            featuredContainer: document.getElementById('featured-products-container'),
+            featuredGrid: document.getElementById('featured-products'),
+            categoryCards: document.getElementById('category-cards'),
+            summarySection: document.getElementById('summary'),
+            cartButton: document.getElementById('cart-button'),
+            cartCount: document.getElementById('cart-count'),
+            loader: document.getElementById('loader'),
+            loaderText: document.getElementById('loader-text'),
+            promotionModal: document.getElementById('promotion-modal'),
+            usageGuideModal: document.getElementById('usage-guide-modal'),
+            updateBtn: document.getElementById('update-content-btn'),
+            stickyCart: document.getElementById('sticky-cart-summary'),
+            stickyCartText: document.getElementById('sticky-cart-text'),
+            stickyCartTotal: document.getElementById('sticky-cart-total'),
+        };
+
+        // --- FUNCIONES DE UTILIDAD ---
+        function formatCurrency(value) { return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(value); }
+        function cleanNumber(value) { if (typeof value === 'number') return value; if (typeof value !== 'string') return 0; const cleaned = value.replace(/[^\d,]/g, '').replace(',', '.'); return Number(cleaned); }
+
+        // --- LÓGICA DE DATOS ---
+        async function fetchDataFromSheet() {
+            DOM.loader.style.display = 'flex'; DOM.loader.style.opacity = '1'; DOM.loaderText.textContent = 'Actualizando catálogo...'; DOM.updateBtn.classList.add('loading');
+            try {
+                // MODIFICACIÓN: Llamamos a nuestro nuevo endpoint
+                const response = await fetch(API_ENDPOINT);
+                if (!response.ok) throw new Error(`Error de red: ${response.statusText}`);
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+                services = data.services.filter(s => s.Disponible === 'SI').map(s => ({ id: s.ID_Servicio, promoId: s.ID_Promocion, name: s.Nombre_Producto, category: s.Categoria, wholesalePrice: cleanNumber(s.Precio_Mayorista), suggestedPrice: cleanNumber(s.Precio_Sugerido), detalle: s.Detalle, imageUrl: s.URL_Imagen, destacado: s.Destacado }));
+                promotions = data.promotions.map(p => ({ id: p.ID_Promocion, name: p.Nombre_Promo, promoPrice: cleanNumber(p.Precio_Promo), realPrice: cleanNumber(p.Precio_Real) }));
+                prizes = data.prizes.map(p => ({ id: p.ID_Premio, name: p.Nombre_Premio, value: cleanNumber(p.Valor), level: Number(p.Nivel_Combo) }));
+                discountRules = data.rules.map(r => ({ apps: Number(r.Apps_Combo), discount: cleanNumber(r.Descuento), prizeCost: cleanNumber(r.Costo_Premio) }));
+                sortedRules = [...discountRules].sort((a, b) => b.apps - a.apps);
+                return true;
+            } catch (error) {
+                console.error("Error fetching data:", error);
+                DOM.loaderText.textContent = `Error al conectar. Intenta de nuevo más tarde.`;
+                DOM.loaderText.classList.add('text-red-500'); DOM.updateBtn.classList.add('error'); return false;
+            } finally {
+                DOM.updateBtn.classList.remove('loading'); DOM.loader.style.opacity = '0'; setTimeout(() => DOM.loader.style.display = 'none', 500);
+            }
+        }
+
+        async function initializeApp() { const success = await fetchDataFromSheet(); if (success) { renderAllProducts(); addEventListeners(); } }
+        
+        // --- RENDERIZADO ---
+        function renderAllProducts(searchTerm = '') {
+            const normalizedSearch = searchTerm.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            const filteredServices = services.filter(s =>
+                s.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(normalizedSearch) ||
+                (s.detalle && s.detalle.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(normalizedSearch))
+            );
+
+            const featuredServices = filteredServices.filter(s => s.destacado === 'SI');
+            const regularServices = filteredServices.filter(s => s.destacado !== 'SI');
+
+            if (featuredServices.length > 0) {
+                DOM.featuredContainer.classList.remove('hidden');
+                DOM.featuredGrid.innerHTML = featuredServices.map(service => `
+                    <div class="bg-brand-glass rounded-lg border border-white/10 overflow-hidden flex flex-col">
+                        <img src="${service.imageUrl || 'https://placehold.co/300x300/0f0f1e/FFF?text=App'}" alt="${service.name}" onerror="this.onerror=null;this.src='https://placehold.co/300x300/0f0f1e/FFF?text=Error';" class="w-full h-auto aspect-square object-contain p-4 bg-black/20">
+                        <div class="p-4 flex flex-col flex-grow">
+                            <h4 class="font-bold text-white text-lg">${service.name} ${service.promoId ? '⭐' : ''}</h4>
+                            <p class="text-sm text-gray-400 mt-1 mb-3 flex-grow">${service.detalle}</p>
+                            <p class="text-2xl text-brand-primary font-bold mt-2">${formatCurrency(service.suggestedPrice)}</p>
+                            <div class="flex items-center gap-2 mt-4 w-full justify-center">
+                                <button data-action="decrease" data-id="${service.id}" class="bg-gray-600 hover:bg-gray-500 w-10 h-10 rounded-full font-bold text-xl">-</button>
+                                <input type="number" min="0" value="${cart[service.id] || 0}" data-id="${service.id}" class="w-20 text-center bg-gray-900 border border-gray-600 rounded-md h-10 text-lg">
+                                <button data-action="increase" data-id="${service.id}" class="bg-gray-600 hover:bg-gray-500 w-10 h-10 rounded-full font-bold text-xl">+</button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                DOM.featuredContainer.classList.add('hidden');
+            }
+
+            const categories = [...new Set(regularServices.map(s => s.category))].filter(Boolean);
+            DOM.categoryCards.innerHTML = categories.map(category => {
+                const categoryServices = regularServices.filter(s => s.category === category);
+                if (categoryServices.length === 0) return '';
+                const servicesHTML = categoryServices.map(service => `
+                    <div class="p-4 bg-white/5 flex flex-col sm:flex-row items-center gap-4">
+                        <img src="${service.imageUrl || 'https://placehold.co/80x80/0f0f1e/FFF?text=App'}" alt="${service.name}" onerror="this.onerror=null;this.src='https://placehold.co/80x80/0f0f1e/FFF?text=Error';" class="w-20 h-20 object-contain rounded-lg flex-shrink-0">
+                        <div class="flex-grow w-full flex flex-col items-center sm:items-start text-center sm:text-left">
+                            <h4 class="font-bold text-white">${service.name} ${service.promoId ? '⭐' : ''}</h4>
+                            <p class="text-xs text-gray-400 my-1">${service.detalle}</p>
+                            <p class="text-lg text-brand-primary font-bold">${formatCurrency(service.suggestedPrice)}</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <button data-action="decrease" data-id="${service.id}" class="bg-gray-600 hover:bg-gray-500 w-8 h-8 rounded-full font-bold text-lg">-</button>
+                            <input type="number" min="0" value="${cart[service.id] || 0}" data-id="${service.id}" class="w-14 text-center bg-gray-900 border border-gray-600 rounded-md h-8">
+                            <button data-action="increase" data-id="${service.id}" class="bg-gray-600 hover:bg-gray-500 w-8 h-8 rounded-full font-bold text-lg">+</button>
+                        </div>
+                    </div>`).join('<hr class="border-white/10 my-0">');
+
+                return `
+                <div class="category-card bg-brand-glass rounded-lg border border-white/10 overflow-hidden ${searchTerm ? 'is-searching' : ''}">
+                    <div class="category-card-header p-4 cursor-pointer font-bold text-xl text-brand-reseller summary-arrow ${searchTerm ? 'open' : ''}">${category}</div>
+                    <div class="category-products">${servicesHTML}</div>
+                </div>`;
+            }).join('');
+        }
+
+        function getQuoteDetails() {
+            let totalCartItems = Object.values(cart).reduce((a, b) => a + b, 0);
+            let totalSuggested = 0;
+            let totalPromoCost = 0;
+            let totalPromoRealValue = 0;
+            Object.keys(cart).forEach(id => { const s = services.find(s => s.id === id); if (!s) return; const qty = cart[id]; totalSuggested += s.suggestedPrice * qty; });
+            Object.keys(selectedPromos).forEach(promoId => { const p = promotions.find(p => p.id === promoId); if (!p) return; const promo = selectedPromos[promoId]; totalPromoCost += p.promoPrice * promo.quantity; totalPromoRealValue += p.realPrice * promo.quantity; });
+            const rule = sortedRules.find(r => totalCartItems >= r.apps) || { discount: 0, prizeCost: 0 };
+            return { totalCartItems, totalSuggested, totalPromoCost, totalPromoRealValue, rule };
+        }
+
+        function renderSummary() {
+            const { totalCartItems, totalSuggested, totalPromoCost, totalPromoRealValue, rule } = getQuoteDetails();
+            
+            if (totalCartItems === 0) {
+                DOM.summarySection.classList.add('hidden');
+                updateStickyCart(0, 0);
+                return;
+            }
+            DOM.summarySection.classList.remove('hidden');
+
+            let itemsHTML = '<h3 class="text-xl font-bold mb-2">Tus Productos:</h3><div class="space-y-2">';
+            Object.keys(cart).forEach(id => {
+                const service = services.find(s => s.id === id);
+                if (!service) return;
+                itemsHTML += `<div class="flex justify-between items-center text-sm"><span>${cart[id]} x ${service.name}</span><div class="flex items-center gap-3"><span class="text-gray-400 w-20 text-right">${formatCurrency(service.suggestedPrice)} c/u</span><button data-action="delete-item" data-id="${id}" class="text-red-500 hover:text-red-400 text-xl font-bold p-1 leading-none -mr-2">&times;</button></div></div>`;
+            });
+            itemsHTML += '</div>';
+            
+            let promosHTML = '';
+            if (Object.keys(selectedPromos).length > 0) {
+                promosHTML = '<h3 class="text-xl font-bold mt-4 mb-2 text-yellow-300">Tus Ofertas Especiales:</h3><div class="space-y-2">';
+                Object.keys(selectedPromos).forEach(id => {
+                    const promo = promotions.find(p => p.id === id);
+                    if (!promo) return;
+                    promosHTML += `<div class="flex justify-between items-center text-sm"><span>${selectedPromos[id].quantity} x ${promo.name}</span><div class="flex items-center gap-3"><span class="text-brand-secondary font-semibold w-20 text-right">${formatCurrency(promo.promoPrice)} c/u</span><button data-action="delete-promo" data-id="${id}" class="text-red-500 hover:text-red-400 text-xl font-bold p-1 leading-none -mr-2">&times;</button></div></div>`;
+                });
+                promosHTML += '</div>';
+            }
+
+            let optionsHTML = '', prizeSectionHTML = '', detailExplanationHTML = '';
+            let finalClientPrice = 0;
+
+            if (totalCartItems === 1) {
+                finalClientPrice = totalSuggested + totalPromoCost;
+                detailExplanationHTML = `<div class="text-center mt-4 p-3 bg-blue-900/50 border border-blue-500 rounded-lg"><p class="font-bold text-blue-300">¡Añade otra app y desbloquea ofertas increíbles!</p></div>`;
+            } else {
+                optionsHTML = `<div class="text-center my-6"><h4 class="text-lg text-gray-300">¡LLEVAS UN COMBO! ELIGE TU BENEFICIO:</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-4 my-4 max-w-2xl mx-auto"><button data-option="classic" class="p-4 rounded-lg cursor-pointer text-center bg-white/5 border-2 ${selectedOption === 'classic' ? 'border-brand-primary' : 'border-transparent'}"><span class="font-bold text-brand-primary text-lg">Opción Ahorro</span><span class="text-sm block text-gray-300">Un descuento directo en tu total</span></button><button data-option="smart" class="p-4 rounded-lg cursor-pointer text-center bg-white/5 border-2 ${selectedOption === 'smart' ? 'border-brand-secondary' : 'border-transparent'}"><span class="font-bold text-brand-secondary text-lg">Opción Regalo</span><span class="text-sm block text-gray-300">Paga el precio full y llévate un premio</span></button></div></div>`;
+
+                if (selectedOption === 'classic') {
+                    finalClientPrice = (totalSuggested - rule.discount) + totalPromoCost;
+                    const totalValueBenefit = rule.discount + (totalPromoRealValue - totalPromoCost);
+                    const perceivedCostPerApp = finalClientPrice / totalCartItems;
+                    detailExplanationHTML = `<div class="bg-brand-primary/10 border border-brand-primary rounded-lg p-4 text-center my-6"><h4 class="font-bold text-brand-primary text-lg mb-2">¡Ahorro Desbloqueado!</h4><p class="text-gray-300 text-sm">Recibes un ahorro total de <b class="text-white">${formatCurrency(totalValueBenefit)}</b>. Gracias a esto, ¡es como si cada una de tus <b class="text-white">${totalCartItems} apps</b> te costara solo <b class="text-brand-primary">${formatCurrency(perceivedCostPerApp)}</b>!</p></div>`;
+                
+                } else if (selectedOption === 'smart') {
+                    finalClientPrice = totalSuggested + totalPromoCost;
+                    const availablePrizes = prizes.filter(p => p.level <= totalCartItems);
+                    const maxLevel = Math.max(0, ...availablePrizes.map(p => p.level));
+                    const displayPrizes = prizes.filter(p => p.level === maxLevel);
+
+                    const allPrizeLevels = [...new Set(prizes.map(p => p.level))].sort((a,b) => a-b);
+                    const nextLevel = allPrizeLevels.find(level => level > totalCartItems);
+                    let progressHTML = '';
+                    if(nextLevel) {
+                        const prevLevel = allPrizeLevels.filter(level => level <= totalCartItems).pop() || 0;
+                        const progress = ((totalCartItems - prevLevel) / (nextLevel - prevLevel)) * 100;
+                        const needed = nextLevel - totalCartItems;
+                        progressHTML = `
+                        <div class="my-4">
+                            <p class="text-center text-yellow-300 font-semibold mb-2">¡Añade ${needed} app${needed > 1 ? 's' : ''} más para desbloquear premios AÚN MEJORES!</p>
+                            <div class="progress-bar-container w-full h-3">
+                                <div class="progress-bar-fill" style="width: ${progress}%;"></div>
+                            </div>
+                        </div>`;
+                    }
+
+                    if (selectedPrizeId) {
+                        const selectedPrize = prizes.find(p => p.id === selectedPrizeId);
+                        const totalValueBenefit = selectedPrize.value + (totalPromoRealValue - totalPromoCost);
+                        const perceivedCostPerApp = (finalClientPrice - totalValueBenefit) / totalCartItems;
+                        detailExplanationHTML = `<div class="bg-brand-secondary/10 border border-brand-secondary rounded-lg p-4 text-center my-6"><h4 class="font-bold text-brand-secondary text-lg mb-2">¡Más por tu Dinero!</h4><p class="text-gray-300 text-sm">Te llevas un valor total de <b class="text-white">${formatCurrency(totalValueBenefit)}</b> entre tu premio y ofertas. Gracias a esto, ¡es como si cada una de tus <b class="text-white">${totalCartItems} apps</b> te costara solo <b class="text-brand-secondary">${formatCurrency(perceivedCostPerApp > 0 ? perceivedCostPerApp : 0)}</b>!</p></div>`;
+                        prizeSectionHTML = `<div id="selected-prize-view" class="mt-8"><h3 class="text-2xl font-bold text-brand-secondary mb-4 text-center">🎁 ¡Tu Premio Seleccionado!</h3>${progressHTML}<div class="bg-white/5 p-4 rounded-lg border-2 border-brand-secondary flex flex-col sm:flex-row justify-between items-center gap-4"><div class="text-center sm:text-left"><p class="font-bold text-lg text-white">${selectedPrize.name}</p><p class="text-sm text-brand-secondary">Valor percibido: ${formatCurrency(selectedPrize.value)}</p></div><button id="change-prize-btn" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg transition-colors w-full sm:w-auto">Cambiar Premio</button></div></div>`;
+                    } else {
+                        detailExplanationHTML = `<div class="text-center mt-4 p-3 bg-yellow-900/50 border border-yellow-500 rounded-lg"><p class="font-bold text-yellow-300">¡Selecciona un premio de la lista para completar tu combo!</p></div>`;
+                        if (displayPrizes.length > 0) {
+                            prizeSectionHTML = `<div class="mt-8"><h3 class="text-2xl font-bold text-brand-secondary mb-4 text-center">🎁 Elige tu Premio por llevar ${totalCartItems} apps</h3>${progressHTML}<div class="p-2 grid sm:grid-cols-2 lg:grid-cols-3 gap-2">${displayPrizes.map(prize => `<div data-prize-id="${prize.id}" class="prize-card bg-white/5 p-3 rounded-lg border-2 border-transparent cursor-pointer transition-all"><p class="font-bold">${prize.name}</p><p class="text-sm text-brand-secondary">Valor percibido: ${formatCurrency(prize.value)}</p></div>`).join('')}</div></div>`;
+                        }
+                    }
+                }
+            }
+            
+            DOM.summarySection.innerHTML = `<h2 class="text-3xl font-bold text-center mb-6 text-brand-reseller">Resumen de tu Combo</h2><div class="mb-4 border-b border-white/10 pb-4">${itemsHTML} ${promosHTML}</div>${optionsHTML}${prizeSectionHTML}<div class="mt-8 border-t border-white/10 pt-6 text-center">${detailExplanationHTML}<h4 class="text-lg text-gray-300">TOTAL A PAGAR</h4><p class="text-5xl font-bold text-white">${formatCurrency(finalClientPrice)}</p><div class="flex flex-col md:flex-row justify-center items-center gap-4 mt-6"><button id="send-to-client-btn" class="w-full md:w-auto bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-lg"><i class="fab fa-whatsapp mr-2"></i>¡Lo Quiero! Pedir Combo</button></div></div>`;
+            updateStickyCart(totalCartItems, finalClientPrice);
+        }
+
+        function updateCart(serviceId, quantity) {
+            const totalItemsBeforeUpdate = Object.values(cart).reduce((a, b) => a + b, 0);
+            const currentQty = cart[serviceId] || 0;
+            const newQty = Math.max(0, currentQty + quantity);
+            const isAddingFirst = currentQty === 0 && newQty > 0;
+            const service = services.find(s => s.id === serviceId);
+            
+            if (newQty > currentQty) {
+                DOM.cartButton.classList.add('shake');
+                setTimeout(() => DOM.cartButton.classList.remove('shake'), 300);
+            }
+
+            if (newQty === 0) {
+                delete cart[serviceId];
+                Object.keys(selectedPromos).forEach(promoId => {
+                    if (selectedPromos[promoId].sourceServiceId === serviceId) {
+                        delete selectedPromos[promoId];
+                    }
+                });
+            } else {
+                cart[serviceId] = newQty;
+            }
+
+            const totalItemsAfterUpdate = Object.values(cart).reduce((a, b) => a + b, 0);
+            
+            if (totalItemsAfterUpdate <= 1) { 
+                selectedPrizeId = null; 
+                selectedOption = 'classic';
+            } else if (totalItemsBeforeUpdate <= 1 && totalItemsAfterUpdate > 1) {
+                selectedOption = 'smart';
+            }
+
+            const inputs = document.querySelectorAll(`input[data-id="${serviceId}"]`);
+            inputs.forEach(input => input.value = newQty);
+
+            updateCartButton();
+            renderSummary();
+            if (isAddingFirst && service && service.promoId) {
+                showPromotionModal(service.promoId, serviceId);
+            }
+        }
+
+        function updateCartButton() {
+            const count = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
+            DOM.cartCount.textContent = count;
+            count > 0 ? DOM.cartButton.classList.remove('scale-0') : DOM.cartButton.classList.add('scale-0');
+        }
+
+        function showPromotionModal(promoIdString, sourceServiceId) {
+            const promoIds = promoIdString.split(',').map(s => s.trim());
+            const availablePromos = promotions.filter(p => promoIds.includes(p.id));
+            const service = services.find(s => s.id === sourceServiceId);
+            document.getElementById('promo-trigger-product').textContent = service.name;
+            const optionsContainer = document.getElementById('promotion-options');
+            optionsContainer.innerHTML = availablePromos.map(promo => `
+                <label class="promo-card block bg-white/5 p-3 rounded-lg border-2 border-transparent cursor-pointer transition-all">
+                    <div class="flex items-center">
+                        <input type="checkbox" data-promo-id="${promo.id}" class="h-5 w-5 rounded mr-4 bg-gray-700 border-gray-600 text-brand-secondary focus:ring-brand-secondary">
+                        <div>
+                            <p class="font-bold">${promo.name}</p>
+                            <p class="text-sm">
+                                <span class="text-brand-secondary font-bold">${formatCurrency(promo.promoPrice)}</span> 
+                                <span class="text-gray-400 line-through ml-2">${formatCurrency(promo.realPrice)}</span>
+                            </p>
+                        </div>
+                    </div>
+                </label>`).join('');
+            DOM.promotionModal.dataset.sourceServiceId = sourceServiceId;
+            DOM.promotionModal.classList.remove('hidden');
+        }
+        function handleConfirmPromo() {
+            const sourceServiceId = DOM.promotionModal.dataset.sourceServiceId;
+            DOM.promotionModal.querySelectorAll('input:checked').forEach(box => {
+                const promoId = box.dataset.promoId;
+                if (selectedPromos[promoId]) {
+                    selectedPromos[promoId].quantity++;
+                } else {
+                    selectedPromos[promoId] = { quantity: 1, sourceServiceId };
+                }
+            });
+            DOM.promotionModal.classList.add('hidden');
+            renderSummary();
+        }
+
+        function updateStickyCart(itemCount, total) {
+            if (itemCount > 0) {
+                DOM.stickyCartText.textContent = `${itemCount} App${itemCount > 1 ? 's' : ''} en tu combo`;
+                DOM.stickyCartTotal.textContent = formatCurrency(total);
+                DOM.stickyCart.classList.remove('scale-0', 'opacity-0');
+            } else {
+                DOM.stickyCart.classList.add('scale-0', 'opacity-0');
+            }
+        }
+
+        function generateClientMessage() {
+            const { totalCartItems, totalSuggested, totalPromoCost, totalPromoRealValue, rule } = getQuoteDetails();
+            let message = "¡Hola! 👋 Quiero pedir este combo que armé en *El Pulso del Streaming*:\n\n*PRODUCTOS SELECCIONADOS:*\n";
+            Object.keys(cart).forEach(id => { message += `• ${cart[id]} x ${services.find(s => s.id === id).name}\n`; });
+             if (Object.keys(selectedPromos).length > 0) {
+                message += "\n*OFERTAS ESPECIALES AÑADIDAS:*\n";
+                Object.keys(selectedPromos).forEach(promoId => {
+                    const promo = promotions.find(p => p.id === promoId);
+                    if (promo) message += `• ${selectedPromos[promoId].quantity} x ${promo.name} (${formatCurrency(promo.promoPrice)})\n`;
+                });
+            }
+            message += `\n------------------------\n`;
+            
+            let finalClientPrice = 0;
+            
+            if (totalCartItems > 1) {
+                if (selectedOption === 'classic') {
+                    finalClientPrice = (totalSuggested - rule.discount) + totalPromoCost;
+                    const perceivedCostPerApp = finalClientPrice / totalCartItems;
+                    message += `*BENEFICIO ELEGIDO:* Opción Ahorro 📉\n\n`;
+                    message += `*TOTAL A PAGAR: ${formatCurrency(finalClientPrice)}*\n\n`;
+                    message += `¡Con este ahorro, es como si cada app me hubiera costado solo *${formatCurrency(perceivedCostPerApp)}*! Una decisión inteligente. 😎`;
+
+                } else if (selectedOption === 'smart' && selectedPrizeId) {
+                    finalClientPrice = totalSuggested + totalPromoCost;
+                    const prize = prizes.find(p => p.id === selectedPrizeId);
+                    const totalValueBenefit = prize.value + (totalPromoRealValue - totalPromoCost);
+                    const perceivedCostPerApp = (finalClientPrice - totalValueBenefit) / totalCartItems;
+                    message += `*BENEFICIO ELEGIDO:* Opción Regalo 🎁 (Premio: ${prize.name})\n\n`;
+                    message += `*TOTAL A PAGAR: ${formatCurrency(finalClientPrice)}*\n\n`;
+                    message += `¡Gracias al regalo que me llevo, es como si cada app me hubiera costado solo *${formatCurrency(perceivedCostPerApp > 0 ? perceivedCostPerApp : 0)}*! ¡Un negocio redondo! 🧠✨`;
+                }
+            } else {
+                finalClientPrice = totalSuggested + totalPromoCost;
+                message += `*TOTAL A PAGAR: ${formatCurrency(finalClientPrice)}*`;
+            }
+            return message;
+        }
+
+        function addEventListeners() {
+            DOM.searchInput.addEventListener('input', (e) => renderAllProducts(e.target.value));
+            
+            document.body.addEventListener('click', e => {
+                const button = e.target.closest('button[data-action]');
+                if (button) {
+                    const id = button.dataset.id;
+                    updateCart(id, (button.dataset.action === 'increase' ? 1 : -1));
+                    return;
+                }
+                const header = e.target.closest('.category-card-header');
+                if (header) {
+                    header.classList.toggle('open');
+                    const content = header.nextElementSibling;
+                    content.style.maxHeight = content.style.maxHeight ? null : content.scrollHeight + "px";
+                }
+            });
+
+            document.body.addEventListener('input', e => { if (e.target.matches('input[type="number"]')) { const id = e.target.dataset.id; const currentQty = cart[id] || 0; const newQty = parseInt(e.target.value, 10) || 0; updateCart(id, newQty - currentQty); } });
+            
+            DOM.summarySection.addEventListener('click', (e) => {
+                const target = e.target.closest('button, .prize-card'); if (!target) return;
+                if (target.matches('[data-option]')) {
+                    selectedOption = target.dataset.option; if (selectedOption !== 'smart') selectedPrizeId = null;
+                } else if (target.matches('.prize-card')) {
+                    selectedPrizeId = target.dataset.prizeId;
+                } else if (target.matches('#change-prize-btn')) {
+                    selectedPrizeId = null;
+                } else if (target.matches('[data-action="delete-item"]')) {
+                    const id = target.dataset.id; updateCart(id, -cart[id]); return;
+                } else if (target.matches('[data-action="delete-promo"]')) {
+                    delete selectedPromos[target.dataset.id];
+                } else if (target.id === 'send-to-client-btn') {
+                    const { totalCartItems } = getQuoteDetails();
+                    if (totalCartItems > 1 && selectedOption === 'smart' && !selectedPrizeId) {
+                        const summary = DOM.summarySection;
+                        const prizeSection = summary.querySelector('.prize-card')?.parentElement.parentElement;
+                        if(prizeSection){
+                            prizeSection.classList.add('animate-pulse', 'border', 'border-red-500', 'rounded-lg');
+                            setTimeout(()=> prizeSection.classList.remove('animate-pulse', 'border', 'border-red-500', 'rounded-lg'), 2000);
+                        }
+                        return; 
+                    }
+                    const message = generateClientMessage(); 
+                    window.open(`https://api.whatsapp.com/send?phone=573041162388&text=${encodeURIComponent(message)}`, '_blank'); 
+                    return;
+                }
+                renderSummary();
+            });
+
+            document.getElementById('clear-selection-btn').addEventListener('click', () => { cart = {}; selectedPromos = {}; selectedPrizeId = null; DOM.searchInput.value = ''; renderSummary(); updateCartButton(); renderAllProducts(); });
+            document.getElementById('update-content-btn').addEventListener('click', async () => { const success = await fetchDataFromSheet(); if (success) { cart = {}; selectedPromos = {}; selectedPrizeId = null; DOM.searchInput.value = ''; renderSummary(); updateCartButton(); renderAllProducts(); } });
+            document.getElementById('confirm-promo-btn').addEventListener('click', handleConfirmPromo);
+            document.getElementById('close-promo-btn').addEventListener('click', () => DOM.promotionModal.classList.add('hidden'));
+            document.getElementById('show-guide-btn').addEventListener('click', () => DOM.usageGuideModal.classList.remove('hidden'));
+            document.getElementById('close-guide-btn').addEventListener('click', () => DOM.usageGuideModal.classList.add('hidden'));
+        }
+
+        document.addEventListener('DOMContentLoaded', initializeApp);
+    </script>
+</body>
+</html>
+
+
